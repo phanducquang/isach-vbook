@@ -17,8 +17,8 @@
     {
       "name": "SachHayOnline (Beta)",
       "author": "Personal",
-      "path": "https://raw.githubusercontent.com/phanducquang/isach-vbook/main/sachhayonline/plugin-v3.zip",
-      "version": 3,
+      "path": "https://raw.githubusercontent.com/phanducquang/isach-vbook/main/sachhayonline/plugin-v4.zip",
+      "version": 4,
       "source": "https://www.sachhayonline.com",
       "description": "Đọc sách HTML từ SachHayOnline",
       "type": "novel",

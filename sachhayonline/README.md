@@ -38,3 +38,7 @@ Detail title fallback: heading, Open Graph/title, URL-matched image/breadcrumb, 
 ## Version 3 — search
 
 Dò form GET/POST công khai. Nếu không thấy form/kết quả, lọc tên/slug từ tối đa 4 trang danh mục thực tế mỗi lượt. Query rỗng trả danh mục thật. Không tạo sách giả; lỗi HTTP khi không đọc được nguồn vẫn là lỗi. Fallback không tìm toàn bộ kho; chưa xác minh API AJAX hay từ khóa kiểm tra của vBook trên thiết bị. Test: `node tests/search.test.js`.
+
+## Version 4 — chapter routes
+
+Supports /doc-online/{slug}/{id} and /tua-sach/{book}/{chapter}/{id}. The second route was observed on Tắt đèn (chapter XXI, id 847). Sort flat uniquely numbered Arabic/Roman chapter lists, preserve mixed/volume order, accept explicit URL values from chapter selectors. No generated IDs or PDF conversion. The indexed detail page exposes only a subset of chapters; a full selector on the device has not been verified. Raw chapter DOM and vBook execution remain unverified. Test: `node tests/toc.test.js`.

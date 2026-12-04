@@ -20,7 +20,21 @@ function absolute(raw,base){
 }
 function pathOf(u){return str(u).slice(BASE.length).split('?')[0];}
 function isBook(u){return u.indexOf(BASE+'/')===0&&/^\/tua-sach\/[^/]+\/?$/.test(pathOf(u));}
-function isChapter(u){return u.indexOf(BASE+'/')===0&&/^\/doc-online\/[^/]+\/\d+\/?$/.test(pathOf(u));}
+function isChapter(u){
+    return str(u).indexOf(BASE+'/')===0&&/^\/(?:doc-online\/[^/]+\/\d+|tua-sach\/[^/]+\/[^/]+\/\d+)\/?$/.test(pathOf(u));
+}
+function chapterBook(u){
+    var m=pathOf(u).match(/^\/tua-sach\/([^/]+)\/[^/]+\/\d+\/?$/);
+    return m?BASE+'/tua-sach/'+m[1]:'';
+}
+function chapterNameFromUrl(u){
+    var parts=pathOf(u).split('/'), raw=parts[parts.length-2]||'';
+    try{raw=decodeURIComponent(raw);}catch(e){}
+    raw=raw.replace(/-/g,' ');
+    if(/^chuong\s+[ivxlcdm]+$/i.test(raw))return 'Chương '+raw.slice(7).toUpperCase();
+    if(/^chuong\s+\d+$/i.test(raw))return 'Chương '+raw.slice(7);
+    return raw?raw.charAt(0).toUpperCase()+raw.slice(1):'';
+}
 function isCategory(u){return u.indexOf(BASE+'/')===0&&/^\/danh-muc\/[^/]+\/?$/.test(pathOf(u));}
 function canonical(u){return u.split('?')[0];}
 function bookUrl(input){var u=absolute(input);if(!isBook(u))throw new Error('URL sách không hợp lệ');return canonical(u);}
@@ -52,9 +66,51 @@ function parseBooks(doc,url){
         if(seen[u]!=null){if(cover&&!out[seen[u]].cover)out[seen[u]].cover=cover;return;}seen[u]=out.length;out.push({name:t,link:u,cover:cover,description:'',host:BASE});});return out;
 }
 function isNav(t){return /^(?:[«»‹›←→<>\s]+|doc online|⭐ doc online|doc sach|doc ngay|muc luc|danh sach chuong|chuong truoc|chuong sau|chuong tiep(?: theo)?|tiep theo|quay lai|next|prev(?:ious)?)$/i.test(fold(t));}
+function chapterNumber(name){
+    var m=fold(name).match(/^chuong\s+(\d+|[ivxlcdm]+)(?=$|[\s.:–—-])/i);
+    if(!m)return null;
+    if(/^\d+$/.test(m[1]))return Number(m[1]);
+    var roman=m[1].toUpperCase();
+    if(!/^(?=[MDCLXVI]+$)M{0,4}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/.test(roman))return null;
+    var map={I:1,V:5,X:10,L:50,C:100,D:500,M:1000},total=0;
+    for(var i=0;i<roman.length;i++){var v=map[roman.charAt(i)],next=map[roman.charAt(i+1)]||0;total+=v<next?-v:v;}
+    return total;
+}
+function sortToc(items){
+    // Sort only a flat, uniquely numbered list. Preserve multi-volume and mixed TOCs.
+    var seen={},ordered=true;
+    for(var i=0;i<items.length;i++){
+        var num=chapterNumber(items[i].name);
+        if(num===null||seen[num]){ordered=false;break;}
+        seen[num]=true;
+    }
+    if(ordered)items.sort(function(a,b){return chapterNumber(a.name)-chapterNumber(b.name);});
+    return items;
+}
 function parseToc(doc,url){
-    var out=[],seen={};doc.select('a[href]').forEach(function(a){var u=absolute(a.attr('href'),url),t=clean(a.text());if(!isChapter(u)||!t||isNav(t))return;var key=canonical(u);if(seen[key])return;seen[key]=true;out.push({name:t,url:u,host:BASE});});
-    return out;
+    var out=[],seen={},root=isBook(url)?canonical(url):chapterBook(url);
+    function add(raw,t){
+        var u=absolute(raw,url),name=clean(t);
+        if(!isChapter(u)||!name||isNav(name)||/^(?:bat dau doc|chon chuong|doc tu dau)$/i.test(fold(name)))return;
+        name=name.replace(/^[«»‹›←→<>\s]+|[«»‹›←→<>\s]+$/g,'');
+        if(!name||isNav(name))return;
+        var owner=chapterBook(u);
+        if(owner&&root&&owner!==root)return;
+        var key=canonical(u);if(seen[key])return;seen[key]=true;
+        out.push({name:name,url:u,host:BASE});
+    }
+    doc.select('a[href]').forEach(function(a){add(a.attr('href'),a.text());});
+    // A chapter selector may contain explicit URLs. Never generate URLs from numeric IDs.
+    doc.select('select option[value]').forEach(function(a){add(a.attr('value'),a.text());});
+    return sortToc(out);
+}
+function readerLink(doc,url){
+    var result='';
+    doc.select('a[href]').forEach(function(a){
+        var u=absolute(a.attr('href'),url),t=fold(a.text()).replace(/^[⭐★\s]+/,'');
+        if(!result&&isChapter(u)&&(!chapterBook(u)||chapterBook(u)===url)&&/^(?:bat dau doc|doc online|doc sach|doc ngay|doc tu dau)$/.test(t))result=u;
+    });
+    return result;
 }
 function escapeHtml(s){return str(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function accessNotice(t){return /^(?:vui long dang nhap|ban can dang nhap|ban khong co quyen|noi dung bi khoa|access denied|forbidden|just a moment|captcha)(?:\b|$)/i.test(fold(t));}
@@ -114,6 +170,6 @@ function parseDetail(doc,url){
     var cover=imageUrl(firstAttr(doc,['meta[property=og:image]'],'content')||firstAttr(doc,['.book-cover img','.book-image img','img[itemprop=image]'],'src'),url);
     if(!cover)doc.select('img[alt]').forEach(function(img){if(!cover&&fold(img.attr('alt'))===fold(name))cover=imageUrl(img.attr('data-src')||img.attr('src'),url);});
     var description=firstText(doc,['.book-description','.book-desc','[itemprop=description]'])||firstAttr(doc,['meta[name=description]','meta[property=og:description]'],'content');
-    var info=[];if(author)info.push('Tác giả: '+escapeHtml(author));if(category)info.push('Thể loại: '+escapeHtml(category));info.push(toc.length?'Số chương HTML: '+toc.length:'Chưa nhận diện chương HTML; có thể sách chỉ có PDF.');
+    var info=[];if(author)info.push('Tác giả: '+escapeHtml(author));if(category)info.push('Thể loại: '+escapeHtml(category));info.push(toc.length?'Số chương HTML tìm thấy: '+toc.length:'Chưa tìm thấy liên kết chương HTML trên trang chi tiết.');
     return {name:name,author:author,cover:cover,description:escapeHtml(description),detail:info.join('<br>'),url:url,host:BASE,type:'novel',format:'novel',ongoing:false,nsfw:false,locale:'vi',genres:tags};
 }
