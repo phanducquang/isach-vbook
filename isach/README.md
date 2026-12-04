@@ -74,3 +74,7 @@ PASS: syntax 8 JS, manifest, regex, chuẩn hóa URL, mock danh sách/mục lụ
 ## Version 4 — search
 
 Dò form GET/POST công khai tại trang search.php và trang chủ. Nếu không thấy form/kết quả, lọc tên/slug từ tối đa 4 trang danh mục thực tế mỗi lượt. Query rỗng trả danh mục thật. Không tạo sách giả; lỗi HTTP khi không đọc được nguồn vẫn là lỗi. Fallback không tìm toàn bộ kho; chưa xác minh API AJAX hay từ khóa kiểm tra của vBook trên thiết bị. Test: `node tests/search.test.js`.
+
+## Version 5 — TOC navigation
+
+The reported book Thép Đã Tôi Thế Đấy has 18 chapters, and its `chapter=0000` is a TOC. Filter resume, cover and TOC labels; exclude an ID only when explicitly identified as TOC on that page, not every zero ID. Prefer explicitly linked TOC; prevent stale TOC URLs from being treated as chapter content. The desktop indexed TOC was checked, mobile live HTML and device reading remain unverified. Existing user library TOC may need refresh after update. Tests include synthetic 18-chapter regression.

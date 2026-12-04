@@ -4,6 +4,10 @@ function execute(input) {
         var url = normalizeUrl(input), id = requireBook(url), chapter = chapterId(url);
         if (!chapter) throw new Error('Thiếu ID chương');
         var doc = getDoc(url);
+        var tocLinks=chapterTocLinks(doc,url,id);
+        if(tocLinks.some(function(link){return chapterId(link)===chapter;})&&parseChapters(doc,url,id).length){
+            throw new Error('URL này là trang mục lục, không phải chương. Hãy tải lại mục lục sách và chọn chương thật.');
+        }
         var title = chapterTitle(doc);
         var content = extractChapter(doc);
         if (!content) throw new Error('Không nhận diện được nội dung chương '+chapter+'; có thể HTML đã thay đổi hoặc nội dung không được phép đọc. URL: '+url);

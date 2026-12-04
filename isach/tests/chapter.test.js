@@ -9,6 +9,8 @@ function runChapterTests(config,toc,chap) {
     var Response={success:function(data,data2){return {code:0,data:data,data2:data2};},error:function(message){return {code:1,message:message};}};
     function execute(entry,fetch,input){return new Function('Response','fetch',config+'\n'+entry.replace(/load\('config\.js'\);/,'')+'\nreturn execute;')(Response,fetch)(input);}
     var calls=[];
+    var regression=0;
+    function check(a,b,label){eq(a,b,label);regression++;}
     var t=execute(toc,function(url){calls.push(url);return {ok:true,html:function(){return url===zero?tocDoc:empty;}};},book);
     eq(t.code,0,'toc fallback');
     eq(calls[1],zero,'fallback zero');
@@ -35,7 +37,35 @@ function runChapterTests(config,toc,chap) {
     eq(execute(chap,function(){return {ok:false,status:403};},one).code,1,'forbidden HTTP');
     var denied={select:function(s){return collection(s==='body'?[{text:function(){return 'Vui lòng đăng nhập để đọc chương này';}}]:[]);}};
     eq(execute(chap,function(){return {ok:true,html:function(){return denied;}};},one).code,1,'login wall');
-    return 'PASS: 13 TOC/chapter regression assertions';
+    // Exact navigation label and chapter=0000 route reported by the user.
+    var actualId='thep_da_toi_the_day__ostrovsky',actualBook=base+'story='+actualId,actualZero=base+'chapter=0000&story='+actualId;
+    var first=base+'chapter=0001&story='+actualId;
+    var actualDetail=[anchor(actualZero,'Click vào đây để đọc tiếp'),anchor(actualZero,'Mục Lục')];
+    var actualToc=[anchor(actualZero,'Mục Lục'),anchor(actualZero,'Chương 0')];
+    // Synthetic 18-chapter fixture based on the observed two-part TOC; not copied HTML.
+    for(var j=1;j<=18;j++){
+        var chapterId=('0000'+j).slice(-4);
+        actualToc.push(anchor(base+'chapter='+chapterId+'&story='+actualId,'Phần '+(j<=9?'I':'II')+' - Chương '+((j-1)%9+1)));
+    }
+    function linksDoc(a){return {select:function(s){return collection(s.indexOf('href*=chapter=')!==-1?a:[]);}};}
+    calls=[];
+    var result=execute(toc,function(u){calls.push(u);return {ok:true,html:function(){return linksDoc(u===actualBook?actualDetail:actualToc);}};},actualBook);
+    check(result.code,0,'reported book TOC');
+    check(result.data.length,18,'18 actual chapter entries');
+    check(result.data[0].url,first,'start from real first chapter');
+    check(result.data[0].name,'Phần I - Chương 1','first title');
+    check(result.data[17].name,'Phần II - Chương 9','last title');
+    check(result.data.some(function(c){return c.url===actualZero;}),false,'no navigation URL');
+    check(calls.length,2,'bounded requests');
+    var stale=execute(chap,function(){return {ok:true,html:function(){return linksDoc(actualToc);}};},actualZero);
+    check(stale.code,1,'stale TOC read fails clearly');
+    check(stale.message.indexOf('trang mục lục')>=0,true,'clear stale TOC message');
+    var helpers=new Function(config+'\nreturn {parseChapters,isNavigation};')();
+    check(helpers.isNavigation('Click vào đây để đọc tiếp'),true,'resume label');
+    check(helpers.isNavigation('Bìa Sách'),true,'cover label');
+    check(helpers.isNavigation('Phần I - Chương 1'),false,'real chapter label');
+    check(helpers.parseChapters(linksDoc([anchor(actualZero,'Lời mở đầu')]),actualBook,actualId).length,1,'valid zero chapter preserved if not TOC');
+    return 'PASS: 13 existing + '+regression+' navigation regression assertions';
 }
 
 if (typeof module !== 'undefined' && require.main === module) {

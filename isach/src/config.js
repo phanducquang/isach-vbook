@@ -191,14 +191,31 @@ function loadDetail(id) {
     }
     throw new Error('Không mở được chi tiết sách '+id+': '+errors.join(' | '));
 }
+function navLabel(name) {
+    return fold(name).replace(/^[<>«»‹›←→\s]+|[<>«»‹›←→\s.!:]+$/g,'').trim();
+}
+function isTocLabel(name) {
+    return /^(?:muc luc|danh sach chuong|table of contents|contents)$/i.test(navLabel(name));
+}
 function isNavigation(name) {
-    return /^(?:muc luc|trang chu|chuong truoc|chuong sau|chuong tiep(?: theo)?|chuong ke(?: tiep)?|trang truoc|trang sau|tiep theo|quay lai|ve dau|next|previous|prev)(?:\s*[<>«»←→]+)?$/i.test(fold(name).replace(/^[<>«»←→\s]+/,'').trim());
+    var t=navLabel(name);
+    return !t || isTocLabel(t) ||
+        /^(?:trang chu|bia sach|bia truyen|chuong truoc|chuong sau|chuong tiep(?: theo)?|chuong ke(?: tiep)?|trang truoc|trang sau|tiep theo|quay lai|ve dau|next|previous|prev|doc tiep|doc ngay|doc online|doc tu dau|bat dau doc|xem them|(?:click|nhan|bam)(?: vao)? day de doc(?: tiep| online| sach| truyen)?|(?:click|nhan|bam)(?: vao)? day de xem muc luc)$/i.test(t);
+}
+function chapterTocLinks(doc,url,id) {
+    var result=[];
+    doc.select('a[href*=chapter=]').forEach(function(a){
+        var link=normalizeUrl(a.attr('href'),url);
+        if(bookId(link)===id&&chapterId(link)&&isTocLabel(a.text())&&result.indexOf(link)<0)result.push(link);
+    });
+    return result;
 }
 function parseChapters(doc, url, id) {
-    var items = [], seen = Object.create(null);
+    var items = [], seen = Object.create(null), tocIds = Object.create(null);
+    chapterTocLinks(doc,url,id).forEach(function(u){tocIds[chapterId(u)]=true;});
     doc.select('a[href*=story.php][href*=chapter=]').forEach(function(a) {
         var link = normalizeUrl(a.attr('href'),url), chapter = chapterId(link), name = clean(a.text());
-        if (bookId(link) !== id || !chapter || !name || isNavigation(name)) return;
+        if (bookId(link) !== id || !chapter || tocIds[chapter] || !name || isNavigation(name)) return;
         if (seen[chapter]) return;
         seen[chapter] = true;
         // Keep the exact linked chapter URL, including other query parameters.
