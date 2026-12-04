@@ -70,3 +70,7 @@ PASS: syntax 8 JS, manifest, regex, chuẩn hóa URL, mock danh sách/mục lụ
 - Bổ sung url/type/format vào detail. Kiểm thử mô phỏng 13 assertions cho TOC/chapter và chạy lại 12 assertions detail.
 - Không thay đổi quyền đọc/tải của iSach, không tải EPUB/PDF hoặc vượt qua trang đăng nhập. Chỉ xử lý nội dung được phép đọc. CSS selector chưa được xác minh bằng DOM thực tế; cần test trên vBook.
 - Registry trỏ plugin-v3.zip.
+
+## Version 4 — search
+
+Dò form GET/POST công khai tại trang search.php và trang chủ. Nếu không thấy form/kết quả, lọc tên/slug từ tối đa 4 trang danh mục thực tế mỗi lượt. Query rỗng trả danh mục thật. Không tạo sách giả; lỗi HTTP khi không đọc được nguồn vẫn là lỗi. Fallback không tìm toàn bộ kho; chưa xác minh API AJAX hay từ khóa kiểm tra của vBook trên thiết bị. Test: `node tests/search.test.js`.

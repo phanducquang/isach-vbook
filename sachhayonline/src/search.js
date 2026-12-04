@@ -1,3 +1,86 @@
 load('config.js');
-function discoverSearch(doc,q){var result='';doc.select('form').forEach(function(form){if(result||!/^(?:get)?$/i.test(str(form.attr('method'))))return;var action=absolute(form.attr('action')||BASE+'/',BASE+'/');if(!action||/login|register|account|auth/i.test(action))return;var fields=form.select('input[type=search][name],input[name=q],input[name=keyword],input[name=search],input[name=s]');if(fields.size()!==1)return;var key=str(fields.first().attr('name'));if(!/^[a-zA-Z0-9_-]+$/.test(key))return;form.select('input[type=hidden][name]').forEach(function(x){var k=str(x.attr('name'));if(/^[a-zA-Z0-9_-]+$/.test(k)&&!/token|csrf|session|password/i.test(k))action=putParam(action,k,str(x.attr('value')));});result=putParam(action,key,q);});return result;}
-function execute(query,page){try{query=clean(query);if(!query)return Response.success([], '');var u=absolute(query);if(isBook(u)){if(page)return Response.success([], '');u=bookUrl(u);var d=parseDetail(docOf(u),u);return Response.success([{name:d.name,link:u,cover:d.cover,description:d.author,host:BASE}], '');}var home=page?null:docOf(BASE+'/'),url=page?absolute(page):discoverSearch(home,query);if(url){var doc=docOf(url);return Response.success(parseBooks(doc,url),nextPage(doc,url));}if(page)throw new Error('Token phân trang không hợp lệ');var books=parseBooks(home,BASE+'/').filter(function(b){return fold(b.name).indexOf(fold(query))>=0;});if(!books.length)throw new Error('Chưa xác định được API tìm kiếm. Hãy mở theo thể loại hoặc dán URL sách.');return Response.success(books,'');}catch(e){return err(e);}}
+function searchNormalize(u,b){return absolute(u,b);}
+function searchPut(u,k,v){return putParam(u,k,v);}
+function searchError(e){return err(e);}
+function formPages(){return [BASE+'/'];}
+function browsePages(){return [BASE+'/',BASE+'/danh-muc/van-hoc-viet-nam-sach'];}
+function directBook(q){var u=absolute(q);if(!isBook(u))return null;u=bookUrl(u);var b=parseDetail(docOf(u),u);return {name:b.name,link:u,cover:b.cover,description:b.author,host:BASE};}
+function matchesBook(b,q) {
+    var text=fold(str(b.name)+' '+str(b.description)+' '+str(b.link).replace(/[_-]/g,' ')), words=fold(q).split(/\s+/);
+    for(var i=0;i<words.length;i++)if(words[i]&&text.indexOf(words[i])<0)return false;
+    return true;
+}
+function fetchSearch(url,body) {
+    url=searchNormalize(url);if(!url)throw new Error('URL tìm kiếm ngoài nguồn');
+    var opt={timeout:10000};
+    if(body!=null){opt.method='POST';opt.headers={'Content-Type':'application/x-www-form-urlencoded'};opt.body=body;}
+    var r=fetch(url,opt);if(!r||!r.ok)throw new Error('HTTP '+(r?r.status:'unknown')+' - '+url);
+    if(r.url&&!searchNormalize(r.url))throw new Error('Chuyển hướng ngoài nguồn');
+    var d=r.html();if(!d)throw new Error('Không nhận được HTML');
+    return d;
+}
+function discoverForm(doc,base,q) {
+    var found=null;
+    doc.select('form').forEach(function(form){
+        if(found)return;
+        var method=str(form.attr('method')).toUpperCase()||'GET', action=searchNormalize(form.attr('action')||base,base);
+        if((method!=='GET'&&method!=='POST')||!action||/login|register|password|account|auth|logout|download/i.test(action)||form.select('input[type=password]').size())return;
+        var field=form.select('input[type=search][name],input[name=q],input[name=keyword],input[name=search],input[name=s],input[name=search_text],input[name=search_string],input[name=search_key],input[name=search_keyword],input[name=txtSearch]');
+        if(field.size()!==1&&/search|tim-kiem/i.test(action))field=form.select('input[type=text][name],input:not([type])[name]');
+        if(field.size()!==1)return;
+        var key=str(field.first().attr('name'));if(!/^[a-zA-Z0-9_-]+$/.test(key))return;
+        var pairs=[];
+        form.select('input[type=hidden][name]').forEach(function(x){var k=str(x.attr('name'));if(k!==key&&/^[a-zA-Z0-9_-]+$/.test(k)&&!/password|session/i.test(k))pairs.push([k,str(x.attr('value'))]);});
+        pairs.push([key,q]);
+        if(method==='POST')found={url:action,body:pairs.map(function(x){return encodeURIComponent(x[0])+'='+encodeURIComponent(x[1]);}).join('&')};
+        else{for(var i=0;i<pairs.length;i++)action=searchPut(action,pairs[i][0],pairs[i][1]);found={url:action,body:null};}
+    });
+    return found;
+}
+function token(mode,queue){return queue.length?JSON.stringify({mode:mode,queue:queue.slice(0,12)}):'';}
+function parseToken(page){
+    var t=JSON.parse(page);
+    if(!t||!Array.isArray(t.queue)||!t.queue.length||t.queue.length>12||!(/^(native|catalog)$/.test(t.mode)))throw new Error('Token phân trang không hợp lệ');
+    for(var i=0;i<t.queue.length;i++){t.queue[i]=searchNormalize(t.queue[i]);if(!t.queue[i])throw new Error('Token phân trang ngoài nguồn');}
+    return t;
+}
+function catalogSearch(q,queue,cached){
+    var seen={},ok=0,errors=[],budget=4;
+    while(queue.length&&budget>0){
+        var url=queue.shift();if(seen[url])continue;seen[url]=true;budget--;
+        try{
+            var d=cached&&cached.url===url?cached.doc:fetchSearch(url,null),all=parseBooks(d,url);
+            if(!all.length)throw new Error('Không có liên kết sách hợp lệ');
+            ok++;
+            var next=nextPage(d,url);if(next&&!seen[next]&&queue.indexOf(next)<0)queue.push(next);
+            var out=all.filter(function(b){return !q||matchesBook(b,q);});
+            if(out.length)return Response.success(out,token('catalog',queue));
+        }catch(e){errors.push(str(e.message||e));}
+    }
+    if(!ok)throw new Error('Không đọc được danh mục: '+errors.join(' | '));
+    return Response.success([],token('catalog',queue));
+}
+function execute(q,page){
+    try{
+        q=clean(q);
+        if(page){
+            var t=parseToken(page);
+            if(t.mode==='catalog')return catalogSearch(q,t.queue,null);
+            var u=t.queue[0],d=fetchSearch(u,null),next=nextPage(d,u);
+            return Response.success(parseBooks(d,u).filter(function(b){return matchesBook(b,q);}),token('native',next?[next]:[]));
+        }
+        var direct=directBook(q);if(direct)return Response.success([direct],'');
+        if(!q)return catalogSearch('',browsePages(),null);
+        var sources=formPages(),cached=null;
+        for(var i=0;i<sources.length;i++){
+            try{
+                var src=sources[i],doc=fetchSearch(src,null);
+                if(src===browsePages()[0])cached={url:src,doc:doc};
+                var f=discoverForm(doc,src,q);if(!f)continue;
+                var res=fetchSearch(f.url,f.body),items=parseBooks(res,f.url).filter(function(b){return matchesBook(b,q);});
+                if(items.length){var next=nextPage(res,f.url);return Response.success(items,token('native',next?[next]:[]));}
+            }catch(e){}
+        }
+        return catalogSearch(q,browsePages(),cached);
+    }catch(e){return searchError(e);}
+}

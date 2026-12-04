@@ -30,8 +30,8 @@ const paragraph=node('Nội dung mẫu');const structural=node('Đoạn văn th�
 r=invoke('chap',()=>ok(node('',{}, {'article,section,div':[structural]})),c2);eq(r.code,0);
 eq(invoke('chap',()=>ok(node('',{}, {'body':[node('Vui lòng đăng nhập để đọc')]})),c2).code,1);
 eq(invoke('chap',()=>ok(node()),c2).code,1);eq(invoke('chap',()=>({ok:false,status:403}),c2).code,1);eq(invoke('toc',()=>ok(node()),book).code,1);
-r=invoke('search',()=>ok(home),'lam di','');eq(r.code,0);eq(r.data[0].link,book);eq(invoke('search',()=>ok(home),'không có','').code,1);
-const input=node('',{name:'q'});const form=node('',{action:'/search',method:'GET'},{'input[type=search][name],input[name=q],input[name=keyword],input[name=search],input[name=s]':[input]});const searchHome=node('',{}, {'form':[form]});let urls=[];r=invoke('search',u=>{urls.push(u);return ok(urls.length===1?searchHome:list);},'làm đĩ','');eq(r.code,0);eq(urls[1],B+'/search?q=l%C3%A0m%20%C4%91%C4%A9');
+r=invoke('search',()=>ok(home),'lam di','');eq(r.code,0);eq(r.data[0].link,book);eq(invoke('search',()=>ok(home),'không có','').code,0);
+const input=node('',{name:'q'});const form=node('',{action:'/search',method:'GET'},{'input[type=search][name],input[name=q],input[name=keyword],input[name=search],input[name=s],input[name=search_text],input[name=search_string],input[name=search_key],input[name=search_keyword],input[name=txtSearch]':[input]});const searchHome=node('',{}, {'form':[form]});let urls=[];r=invoke('search',u=>{urls.push(u);return ok(urls.length===1?searchHome:list);},'làm đĩ','');eq(r.code,0);eq(urls[1],B+'/search?q=l%C3%A0m%20%C4%91%C4%A9');
 for(const file of fs.readdirSync(src))new Function(fs.readFileSync(path.join(src,file),'utf8'));
 for(const file of Object.values(manifest.script))eq(fs.existsSync(path.join(src,file)),true);
 console.log('PASS: '+n+' assertions; 8 JS files syntax checked. Synthetic fixtures only.');

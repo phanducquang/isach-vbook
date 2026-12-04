@@ -12,8 +12,8 @@ https://raw.githubusercontent.com/phanducquang/isach-vbook/main/registry.json
 
 | Extension | Version | Source | Mã nguồn |
 |---|---:|---|---|
-| iSach Personal (Beta) | 3 | https://isach.info | [isach/](isach/) |
-| SachHayOnline (Beta) | 2 | https://www.sachhayonline.com | [sachhayonline/](sachhayonline/) |
+| iSach Personal (Beta) | 4 | https://isach.info | [isach/](isach/) |
+| SachHayOnline (Beta) | 3 | https://www.sachhayonline.com | [sachhayonline/](sachhayonline/) |
 
 Mỗi extension có manifest, script, test và ZIP riêng. Chỉ tăng version của extension được sửa trong manifest và registry. Đóng gói phiên bản mới thành plugin-vN.zip và cập nhật path trong registry, đồng thời cập nhật plugin.zip trong thư mục tương ứng. Các URL ZIP iSach cũ ở root được giữ lại cho tương thích, không phải nguồn phát hành mới. Giữ nguyên registry.json để người dùng không cần thêm lại kho.
 
@@ -36,3 +36,5 @@ python3 build.py sachhayonline
 
 Lệnh build chỉ đóng gói từ manifest hiện tại; sau khi test, tăng version manifest và build lại nếu phát hành phiên bản mới. Cập nhật registry cho đúng version và đường dẫn ZIP trước khi commit. Các extension vẫn là beta: chưa kiểm thử đầy đủ trên vBook thật; selector HTML và tìm kiếm thực tế còn cần xác minh. Chỉ sử dụng nội dung được phép truy cập.
 
+
+Search regression tests: `node isach/tests/search.test.js` and `node sachhayonline/tests/search.test.js`. Native search parameters and live vBook checks remain unverified.

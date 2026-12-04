@@ -34,3 +34,7 @@ Reference: https://github.com/Darkrai9x/vbook-extensions/blob/master/extension-a
 ## Version 2
 
 Detail title fallback: heading, Open Graph/title, URL-matched image/breadcrumb, and slug only when book metadata is present. Reject generic and access-denied pages. Mock regressions only; no actual device HTML was available.
+
+## Version 3 — search
+
+Dò form GET/POST công khai. Nếu không thấy form/kết quả, lọc tên/slug từ tối đa 4 trang danh mục thực tế mỗi lượt. Query rỗng trả danh mục thật. Không tạo sách giả; lỗi HTTP khi không đọc được nguồn vẫn là lỗi. Fallback không tìm toàn bộ kho; chưa xác minh API AJAX hay từ khóa kiểm tra của vBook trên thiết bị. Test: `node tests/search.test.js`.
