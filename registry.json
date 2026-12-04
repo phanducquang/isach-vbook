@@ -1,0 +1,18 @@
+{
+  "metadata": {
+    "author": "phanducquang",
+    "description": "Kho extension iSach Personal (Beta)"
+  },
+  "data": [
+    {
+      "name": "iSach Personal (Beta)",
+      "author": "Personal",
+      "path": "https://raw.githubusercontent.com/phanducquang/isach-vbook/main/plugin.zip",
+      "version": 1,
+      "source": "https://isach.info",
+      "description": "Đọc truyện iSach qua giao diện mobile; bản thử nghiệm",
+      "type": "novel",
+      "locale": "vi_VN"
+    }
+  ]
+}
