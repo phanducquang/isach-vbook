@@ -1,0 +1,72 @@
+var BASE = 'https://www.sachhayonline.com';
+function str(v){return v==null?'':String(v);}
+function clean(v){return str(v).replace(/\s+/g,' ').trim();}
+function fold(v){return clean(v).toLowerCase().replace(/[àáạảãâầấậẩẫăằắặẳẵ]/g,'a').replace(/[èéẹẻẽêềếệểễ]/g,'e').replace(/[ìíịỉĩ]/g,'i').replace(/[òóọỏõôồốộổỗơờớợởỡ]/g,'o').replace(/[ùúụủũưừứựửữ]/g,'u').replace(/[ỳýỵỷỹ]/g,'y').replace(/đ/g,'d').replace(/[\u0300-\u036f]/g,'');}
+function absolute(raw,base){
+    raw=str(raw).trim().replace(/&amp;/g,'&');
+    if(!raw||raw.charAt(0)==='#'||/[\\\x00-\x20]/.test(raw))return '';
+    if(/^\/\//.test(raw))raw='https:'+raw;
+    if(/^https?:\/\//i.test(raw)){
+        if(!/^https?:\/\/(?:www\.)?sachhayonline\.com(?:[/?#]|$)/i.test(raw))return '';
+        raw=raw.replace(/^https?:\/\/(?:www\.)?sachhayonline\.com/i,BASE);
+    }else if(/^[a-z][a-z0-9+.-]*:/i.test(raw))return '';
+    else if(raw.charAt(0)==='/')raw=BASE+raw;
+    else if(raw.charAt(0)==='?')raw=(base||BASE+'/').split('?')[0]+raw;
+    else raw=(base||BASE+'/').split('?')[0].replace(/[^/]*$/,'')+raw;
+    raw=raw.split('#')[0];
+    var suffix=raw.slice(BASE.length), parts=suffix.split('?'), stack=[];
+    parts[0].split('/').forEach(function(p){if(p==='..')stack.pop();else if(p&&p!=='.')stack.push(p);});
+    return BASE+'/'+stack.join('/')+(parts.length>1?'?'+parts.slice(1).join('?'):'');
+}
+function pathOf(u){return str(u).slice(BASE.length).split('?')[0];}
+function isBook(u){return u.indexOf(BASE+'/')===0&&/^\/tua-sach\/[^/]+\/?$/.test(pathOf(u));}
+function isChapter(u){return u.indexOf(BASE+'/')===0&&/^\/doc-online\/[^/]+\/\d+\/?$/.test(pathOf(u));}
+function isCategory(u){return u.indexOf(BASE+'/')===0&&/^\/danh-muc\/[^/]+\/?$/.test(pathOf(u));}
+function canonical(u){return u.split('?')[0];}
+function bookUrl(input){var u=absolute(input);if(!isBook(u))throw new Error('URL sách không hợp lệ');return canonical(u);}
+function docOf(url){
+    url=absolute(url);if(!url)throw new Error('URL không thuộc SachHayOnline');
+    var r=fetch(url,{timeout:30000});
+    if(!r||!r.ok)throw new Error('HTTP '+(r?r.status:'unknown')+' - '+url);
+    if(r.url&&!absolute(r.url))throw new Error('Website chuyển hướng ngoài domain');
+    var d=r.html();if(!d)throw new Error('Không nhận được HTML');
+    return d;
+}
+function err(e){return Response.error('SachHayOnline: '+str(e.message||e));}
+function firstText(doc,sels){for(var i=0;i<sels.length;i++){var x=doc.select(sels[i]);if(x.size()){var v=clean(x.first().text());if(v)return v;}}return '';}
+function firstAttr(doc,sels,key){for(var i=0;i<sels.length;i++){var x=doc.select(sels[i]);if(x.size()){var v=str(x.first().attr(key));if(v)return v;}}return '';}
+function firstHtml(doc,sels){for(var i=0;i<sels.length;i++){var x=doc.select(sels[i]);if(x.size()){var v=str(x.first().html());if(v)return v;}}return '';}
+function imageUrl(raw,base){raw=str(raw).trim();if(!raw)return '';return absolute(raw,base);}
+function getParam(u,k){var m=str(u).match(new RegExp('[?&]'+k+'=([^&#]*)'));return m?m[1]:'';}
+function putParam(u,k,v){var re=new RegExp('([?&])'+k+'=[^&]*');var val=encodeURIComponent(v);return re.test(u)?u.replace(re,'$1'+k+'='+val):u+(u.indexOf('?')<0?'?':'&')+k+'='+val;}
+function withoutPage(u){return str(u).replace(/([?&])page=\d+(?=&|$)/g,'$1').replace(/\?&/,'?').replace(/&&+/g,'&').replace(/[?&]$/,'');}
+function nextPage(doc,url){
+    var page=Number(getParam(url,'page')||1),next='';
+    doc.select('a[href]').forEach(function(a){var u=absolute(a.attr('href'),url);if(u&&withoutPage(u)===withoutPage(url)&&Number(getParam(u,'page'))===page+1)next=u;});
+    return next;
+}
+function categoryItems(doc,url){var out=[],seen={};doc.select('a[href]').forEach(function(a){var u=absolute(a.attr('href'),url),t=clean(a.text());if(!isCategory(u)||!t)return;u=canonical(u);if(seen[u])return;seen[u]=true;out.push({title:t,input:u,script:'list.js'});});return out;}
+function parseBooks(doc,url){
+    var out=[],seen={};doc.select('a[href]').forEach(function(a){var u=absolute(a.attr('href'),url);if(!isBook(u))return;u=canonical(u);var t=clean(a.text())||clean(a.attr('title'))||firstAttr(a,['img[alt]'],'alt');var cover=imageUrl(firstAttr(a,['img[data-src]'],'data-src')||firstAttr(a,['img[src]'],'src'),url);
+        if(!t||/^(doc online|xem them|tai sach|chi tiet)$/i.test(fold(t))){if(seen[u]!=null&&cover&&!out[seen[u]].cover)out[seen[u]].cover=cover;return;}
+        if(seen[u]!=null){if(cover&&!out[seen[u]].cover)out[seen[u]].cover=cover;return;}seen[u]=out.length;out.push({name:t,link:u,cover:cover,description:'',host:BASE});});return out;
+}
+function isNav(t){return /^(?:[«»‹›←→<>\s]+|doc online|⭐ doc online|doc sach|doc ngay|muc luc|danh sach chuong|chuong truoc|chuong sau|chuong tiep(?: theo)?|tiep theo|quay lai|next|prev(?:ious)?)$/i.test(fold(t));}
+function parseToc(doc,url){
+    var out=[],seen={};doc.select('a[href]').forEach(function(a){var u=absolute(a.attr('href'),url),t=clean(a.text());if(!isChapter(u)||!t||isNav(t))return;var key=canonical(u);if(seen[key])return;seen[key]=true;out.push({name:t,url:u,host:BASE});});
+    return out;
+}
+function escapeHtml(s){return str(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function accessNotice(t){return /^(?:vui long dang nhap|ban can dang nhap|ban khong co quyen|noi dung bi khoa|access denied|forbidden|just a moment|captcha)(?:\b|$)/i.test(fold(t));}
+function label(body,label){var re=new RegExp('(?:^|\\s)'+label+'\\s*:\\s*(.*?)(?=\\s+(?:Tác giả|Thể loại|Vui lòng chọn|Danh sách chương|Đọc Online|PDF)\\b|$)','i'),m=str(body).match(re);return m&&m[1].length<160?clean(m[1]):'';}
+function parseDetail(doc,url){
+    var name=firstText(doc,['h1']);if(!name||accessNotice(name))throw new Error('Không nhận diện được tên sách');
+    var body=firstText(doc,['body']),author=firstText(doc,['[itemprop=author]','.book-author','.author-name'])||label(body,'Tác giả');
+    author=author.replace(/^Tác giả\s*:\s*/i,'');var category=label(body,'Thể loại');
+    var tags=categoryItems(doc,url).filter(function(x){return fold(x.title)===fold(category);});
+    var cover=imageUrl(firstAttr(doc,['meta[property=og:image]'],'content')||firstAttr(doc,['.book-cover img','.book-image img','img[itemprop=image]'],'src'),url);
+    if(!cover)doc.select('img[alt]').forEach(function(img){if(!cover&&fold(img.attr('alt'))===fold(name))cover=imageUrl(img.attr('data-src')||img.attr('src'),url);});
+    var description=firstText(doc,['.book-description','.book-desc','[itemprop=description]'])||firstAttr(doc,['meta[name=description]','meta[property=og:description]'],'content');
+    var toc=parseToc(doc,url),info=[];if(author)info.push('Tác giả: '+escapeHtml(author));if(category)info.push('Thể loại: '+escapeHtml(category));info.push(toc.length?'Số chương HTML: '+toc.length:'Chưa nhận diện chương HTML; có thể sách chỉ có PDF.');
+    return {name:name,author:author,cover:cover,description:escapeHtml(description),detail:info.join('<br>'),url:url,host:BASE,type:'novel',format:'novel',ongoing:false,nsfw:false,locale:'vi',genres:tags};
+}

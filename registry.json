@@ -1,18 +1,28 @@
 {
   "metadata": {
     "author": "phanducquang",
-    "description": "Kho extension iSach Personal (Beta)"
+    "description": "Kho extension vBook cá nhân: iSach và SachHayOnline"
   },
   "data": [
     {
       "name": "iSach Personal (Beta)",
       "author": "Personal",
-      "path": "https://raw.githubusercontent.com/phanducquang/isach-vbook/main/plugin-v3.zip",
+      "path": "https://raw.githubusercontent.com/phanducquang/isach-vbook/main/isach/plugin-v3.zip",
       "version": 3,
       "source": "https://isach.info",
       "description": "Đọc truyện iSach qua giao diện mobile; bản thử nghiệm",
       "type": "novel",
       "locale": "vi_VN"
+    },
+    {
+      "name": "SachHayOnline (Beta)",
+      "author": "Personal",
+      "path": "https://raw.githubusercontent.com/phanducquang/isach-vbook/main/sachhayonline/plugin-v1.zip",
+      "version": 1,
+      "source": "https://www.sachhayonline.com",
+      "description": "Đọc sách HTML từ SachHayOnline",
+      "type": "novel",
+      "locale": "vi"
     }
   ]
 }

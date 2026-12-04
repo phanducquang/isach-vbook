@@ -1,0 +1,37 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const root=path.join(__dirname,'..'),src=path.join(root,'src');
+const config=fs.readFileSync(path.join(src,'config.js'),'utf8');
+const manifest=JSON.parse(fs.readFileSync(path.join(root,'plugin.json'),'utf8'));
+const Response={success:(data,data2)=>({code:0,data,data2}),error:data=>({code:1,data})};
+const coll=items=>({size:()=>items.length,first:()=>items[0],forEach:f=>items.forEach(f)});
+const node=(text='',attrs={},sels={},html='')=>({text:()=>text,attr:k=>attrs[k]||'',select:s=>coll(sels[s]||[]),html:()=>html,remove:()=>{}});
+const anchor=(href,text)=>node(text,{href});
+const B='https://www.sachhayonline.com',book=B+'/tua-sach/lam-di',cat=B+'/danh-muc/van-hoc-viet-nam-sach',c1=B+'/doc-online/mo-dau/100',c2=B+'/doc-online/chuong-1-tuoi-day-thi/179742';
+function invoke(name,fetch,...args){const source=fs.readFileSync(path.join(src,name+'.js'),'utf8').replace(/load\('config.js'\);/,'');return new Function('Response','fetch',config+'\n'+source+'\nreturn execute;')(Response,fetch)(...args);}
+const ok=d=>({ok:true,html:()=>d});
+const api=new Function(config+'\nreturn {absolute,isBook,isChapter,nextPage,fold};')();
+let n=0;function eq(a,b){assert.deepEqual(a,b);n++;}
+eq(api.absolute('http://sachhayonline.com/tua-sach/lam-di'),book);
+eq(api.absolute('https://sachhayonline.com.evil.example/tua-sach/lam-di'),'');
+eq(api.absolute('../tua-sach/lam-di',cat),book);
+eq(api.fold('Sách Hay'),'sach hay');
+eq(api.isBook(book),true);eq(api.isChapter(c2),true);
+const home=node('',{}, {'a[href]':[anchor(cat,'Văn Học Việt Nam Sách'),anchor(book,'Làm Đĩ'),anchor(book,'Làm Đĩ'),anchor('https://example.org/tua-sach/x','Ngoài domain')]});
+let r=invoke('genre',()=>ok(home));eq(r.code,0);eq(r.data.length,1);eq(r.data[0].input,cat);
+const list=node('',{}, {'a[href]':[anchor(book,'Làm Đĩ'),anchor(book,'Làm Đĩ'),anchor('?page=2','2'),anchor('/danh-muc/other?page=2','2')]});
+r=invoke('list',()=>ok(list),cat,'');eq(r.code,0);eq(r.data.length,1);eq(r.data[0].link,book);eq(r.data2,cat+'?page=2');
+const detail=node('',{}, {'h1':[node('Làm Đĩ')],'body':[node('Làm Đĩ Tác giả: Vũ Trọng Phụng Thể loại: Văn Học Việt Nam Sách Vui lòng chọn định dạng file Danh sách chương')],'meta[property=og:image]':[node('',{content:'/cover.jpg'})],'a[href]':[anchor(cat,'Văn Học Việt Nam Sách'),anchor(c1,'⭐ Đọc Online'),anchor(c1,'Mở Đầu'),anchor(c2,'Chương 1: Tuổi Dậy Thì'),anchor(c2,'Chương 1: Tuổi Dậy Thì')]});
+r=invoke('detail',()=>ok(detail),book);eq(r.code,0);eq(r.data.name,'Làm Đĩ');eq(r.data.author,'Vũ Trọng Phụng');eq(r.data.ongoing,false);eq(r.data.format,'novel');eq(r.data.url,book);eq(r.data.cover,B+'/cover.jpg');eq(r.data.genres.length,1);
+r=invoke('toc',()=>ok(detail),book);eq(r.code,0);eq(r.data.map(x=>x.url),[c1,c2]);eq(r.data[0].name,'Mở Đầu');
+const fake=node('Đoạn văn mẫu để kiểm thử chương sách.',{}, {},'<p>Đoạn văn mẫu để kiểm thử chương sách.</p>');
+const chap=node('',{}, {'h1':[node('Làm Đĩ - Chương 1')],'h2 a[href*="/tua-sach/"]':[node('Làm Đĩ')],'#chapter-content':[fake]});
+r=invoke('chap',()=>ok(chap),c2);eq(r.code,0);eq(r.data,'<p>Đoạn văn mẫu để kiểm thử chương sách.</p>');eq(r.data2,'Chương 1');
+const paragraph=node('Nội dung mẫu');const structural=node('Đoạn văn thử nghiệm. '.repeat(12),{}, {'p':[paragraph,paragraph]},'<p>Đoạn 1.</p><p>Đoạn 2.</p>');
+r=invoke('chap',()=>ok(node('',{}, {'article,section,div':[structural]})),c2);eq(r.code,0);
+eq(invoke('chap',()=>ok(node('',{}, {'body':[node('Vui lòng đăng nhập để đọc')]})),c2).code,1);
+eq(invoke('chap',()=>ok(node()),c2).code,1);eq(invoke('chap',()=>({ok:false,status:403}),c2).code,1);eq(invoke('toc',()=>ok(node()),book).code,1);
+r=invoke('search',()=>ok(home),'lam di','');eq(r.code,0);eq(r.data[0].link,book);eq(invoke('search',()=>ok(home),'không có','').code,1);
+const input=node('',{name:'q'});const form=node('',{action:'/search',method:'GET'},{'input[type=search][name],input[name=q],input[name=keyword],input[name=search],input[name=s]':[input]});const searchHome=node('',{}, {'form':[form]});let urls=[];r=invoke('search',u=>{urls.push(u);return ok(urls.length===1?searchHome:list);},'làm đĩ','');eq(r.code,0);eq(urls[1],B+'/search?q=l%C3%A0m%20%C4%91%C4%A9');
+for(const file of fs.readdirSync(src))new Function(fs.readFileSync(path.join(src,file),'utf8'));
+for(const file of Object.values(manifest.script))eq(fs.existsSync(path.join(src,file)),true);
+console.log('PASS: '+n+' assertions; 8 JS files syntax checked. Synthetic fixtures only.');

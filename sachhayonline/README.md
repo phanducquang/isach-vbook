@@ -1,0 +1,31 @@
+# SachHayOnline for vBook (Beta)
+
+Extension `novel`, JavaScript for vBook, version 1. Only for content you are authorized to read. Does not bypass access controls or download/convert PDF files.
+
+## Website analysis
+
+- Home: https://www.sachhayonline.com/
+- Category: https://www.sachhayonline.com/danh-muc/van-hoc-viet-nam-sach
+- Pagination link: https://www.sachhayonline.com/danh-muc/van-hoc-viet-nam-sach?page=2
+- Detail: https://www.sachhayonline.com/tua-sach/lam-di
+- Chapter: https://www.sachhayonline.com/doc-online/chuong-1-tuoi-day-thi/179742
+- PDF-only books are not supported by the text reader.
+
+The above URL patterns and the presence of chapter links and metadata were observed in indexed pages. Raw DOM could not be retrieved; selectors and HTML extraction fallback have not been validated on the live site. No confirmed keyword-search endpoint: search.js detects a public GET form or searches the homepage titles only. Pagination is based on links, not guessed URL sequences. TOC maintains source order, removes duplicate and navigation links. Chapter extraction uses candidate content selectors, then a conservative structural heuristic. It rejects empty or explicit access-notice pages; it is not a guarantee of correct extraction. No headless browser or PDF conversion.
+
+## Test and build
+
+```sh
+node tests/test.js
+python3 build.py
+```
+
+43 synthetic-fixture assertions passed; all eight JS files passed Node syntax checking. This is not a live HTML or Rhino/vBook runtime test.
+
+`plugin.zip` contains manifest and src/ scripts only, for testing with vBook. If direct ZIP installation is unavailable, use the official developer CLI: https://github.com/Darkrai9x/vbook-extensions . Import/test/install using that repository's instructions. Registry hosting is not configured in this package; publish a registry pointing at the ZIP to distribute it remotely. A direct vBook installation or update has not been verified.
+
+## Device validation
+
+Test list and pagination, open a book, compare the TOC with the site, open one authorized chapter, then test offline reading. If the chapter fails, capture the exact error and URL plus the content element selector from the actual HTML. The default thread count is 1 with a 500 ms request delay; check site permissions before downloading.
+
+Reference: https://github.com/Darkrai9x/vbook-extensions/blob/master/extension-api.md
