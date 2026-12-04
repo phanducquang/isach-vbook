@@ -1,0 +1,21 @@
+{
+  "metadata": {
+    "name": "iSach Personal (Beta)",
+    "author": "Personal",
+    "version": 1,
+    "source": "https://isach.info",
+    "regexp": "https?://(?:www\\.)?isach\\.info/(?:mobile/)?story\\.php\\?(?:[^#]*&)?story=[^&#/]+(?:&[^#]*)?/?(?:#.*)?$",
+    "description": "Đọc truyện iSach qua giao diện mobile; bản thử nghiệm",
+    "locale": "vi_VN",
+    "language": "javascript",
+    "type": "novel"
+  },
+  "script": {
+    "home": "home.js",
+    "genre": "genre.js",
+    "search": "search.js",
+    "detail": "detail.js",
+    "toc": "toc.js",
+    "chap": "chap.js"
+  }
+}
