@@ -59,14 +59,61 @@ function parseToc(doc,url){
 function escapeHtml(s){return str(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function accessNotice(t){return /^(?:vui long dang nhap|ban can dang nhap|ban khong co quyen|noi dung bi khoa|access denied|forbidden|just a moment|captcha)(?:\b|$)/i.test(fold(t));}
 function label(body,label){var re=new RegExp('(?:^|\\s)'+label+'\\s*:\\s*(.*?)(?=\\s+(?:Tác giả|Thể loại|Vui lòng chọn|Danh sách chương|Đọc Online|PDF)\\b|$)','i'),m=str(body).match(re);return m&&m[1].length<160?clean(m[1]):'';}
+function bookSlug(url){
+    var raw=pathOf(url).split('/').filter(function(s){return !!s;}).pop()||'';
+    try{return decodeURIComponent(raw);}catch(e){return raw;}
+}
+function titleKey(value){return fold(value).replace(/[^a-z0-9]+/g,'');}
+function cleanTitle(value){
+    return clean(value).replace(/\s*(?:[|–—-]\s*)?SachHayOnline(?:\.com)?(?:\s*[|–—-].*)?$/i,'').replace(/^(?:Đọc sách|Tải sách)\s*:\s*/i,'').trim();
+}
+function usableTitle(value){
+    var t=cleanTitle(value), f=fold(t);
+    return !!t&&t.length<=300&&!accessNotice(t)&&!/^(?:sachhayonline(?:\.com)?|trang chu|thu vien(?: sach(?: online)?)?|doc sach online|danh sach chuong|doc online|tai sach|dang nhap|not found|404|403|service unavailable|error|attention required|just a moment|checking your browser)(?:$|\s*[|:])/i.test(f);
+}
+function getBookName(doc,url,body,author,toc){
+    var slug=bookSlug(url),key=titleKey(slug),fallback='',result='';
+    function consider(value,allowFallback){
+        var t=cleanTitle(value);
+        if(!usableTitle(t))return;
+        if(titleKey(t)===key){if(!result)result=t;}
+        else if(allowFallback&&!fallback)fallback=t;
+    }
+    // Metadata and headings are independent sources; a slug match is preferred.
+    ['h1','[itemprop=name]','.book-title','.book-name','.book-detail h2','h2.title'].forEach(function(s){
+        try{doc.select(s).forEach(function(el){consider(el.text(),true);});}catch(e){}
+    });
+    ['meta[property=og:title]','meta[name=twitter:title]','meta[name=title]','meta[itemprop=name]'].forEach(function(s){
+        try{consider(firstAttr(doc,[s],'content'),true);}catch(e){}
+    });
+    try{consider(firstText(doc,['title']),true);}catch(e){}
+    try{doc.select('img[alt], a[href]').forEach(function(el){
+        var href=absolute(el.attr('href'),url);
+        if(isBook(href)&&canonical(href)===url)consider(el.text()||el.attr('title'),false);
+        consider(el.attr('alt'),false);
+    });}catch(e){}
+    try{doc.select('.breadcrumb li,.breadcrumb-item,[aria-current=page]').forEach(function(el){consider(el.text(),false);});}catch(e){}
+    if(result)return result;
+    // A title that differs from the slug is acceptable only with real book metadata.
+    if(fallback&&(author||toc.length))return fallback;
+    // Recover a display label from the URL only when there is independent book evidence.
+    if(key&&(toc.length||(author&&/the loai\s*:/i.test(fold(body))))){
+        var name=slug.replace(/[-_]+/g,' ').trim();
+        return name.charAt(0).toUpperCase()+name.slice(1);
+    }
+    return '';
+}
 function parseDetail(doc,url){
-    var name=firstText(doc,['h1']);if(!name||accessNotice(name))throw new Error('Không nhận diện được tên sách');
-    var body=firstText(doc,['body']),author=firstText(doc,['[itemprop=author]','.book-author','.author-name'])||label(body,'Tác giả');
+    var body=firstText(doc,['body']),pageTitle=firstText(doc,['title']),heading=firstText(doc,['h1']);
+    if(accessNotice(heading)||accessNotice(pageTitle)||accessNotice(body)||/^(?:404|403|not found|service unavailable|checking your browser|attention required)(?:\b|$)/i.test(pageTitle))throw new Error('Trang nguồn không trả về nội dung sách hợp lệ: '+url);
+    var author=firstText(doc,['[itemprop=author]','.book-author','.author-name'])||label(body,'Tác giả');
+    var toc=parseToc(doc,url),name=getBookName(doc,url,body,author,toc);
+    if(!name)throw new Error('Không nhận diện được tên sách (thiếu metadata/tiêu đề). URL: '+url);
     author=author.replace(/^Tác giả\s*:\s*/i,'');var category=label(body,'Thể loại');
     var tags=categoryItems(doc,url).filter(function(x){return fold(x.title)===fold(category);});
     var cover=imageUrl(firstAttr(doc,['meta[property=og:image]'],'content')||firstAttr(doc,['.book-cover img','.book-image img','img[itemprop=image]'],'src'),url);
     if(!cover)doc.select('img[alt]').forEach(function(img){if(!cover&&fold(img.attr('alt'))===fold(name))cover=imageUrl(img.attr('data-src')||img.attr('src'),url);});
     var description=firstText(doc,['.book-description','.book-desc','[itemprop=description]'])||firstAttr(doc,['meta[name=description]','meta[property=og:description]'],'content');
-    var toc=parseToc(doc,url),info=[];if(author)info.push('Tác giả: '+escapeHtml(author));if(category)info.push('Thể loại: '+escapeHtml(category));info.push(toc.length?'Số chương HTML: '+toc.length:'Chưa nhận diện chương HTML; có thể sách chỉ có PDF.');
+    var info=[];if(author)info.push('Tác giả: '+escapeHtml(author));if(category)info.push('Thể loại: '+escapeHtml(category));info.push(toc.length?'Số chương HTML: '+toc.length:'Chưa nhận diện chương HTML; có thể sách chỉ có PDF.');
     return {name:name,author:author,cover:cover,description:escapeHtml(description),detail:info.join('<br>'),url:url,host:BASE,type:'novel',format:'novel',ongoing:false,nsfw:false,locale:'vi',genres:tags};
 }

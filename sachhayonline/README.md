@@ -1,6 +1,6 @@
 # SachHayOnline for vBook (Beta)
 
-Extension `novel`, JavaScript for vBook, version 1. Only for content you are authorized to read. Does not bypass access controls or download/convert PDF files.
+Extension `novel`, JavaScript for vBook, version 2. Only for content you are authorized to read. Does not bypass access controls or download/convert PDF files.
 
 ## Website analysis
 
@@ -17,6 +17,7 @@ The above URL patterns and the presence of chapter links and metadata were obser
 
 ```sh
 node tests/test.js
+node tests/detail.test.js
 python3 build.py
 ```
 
@@ -29,3 +30,7 @@ python3 build.py
 Test list and pagination, open a book, compare the TOC with the site, open one authorized chapter, then test offline reading. If the chapter fails, capture the exact error and URL plus the content element selector from the actual HTML. The default thread count is 1 with a 500 ms request delay; check site permissions before downloading.
 
 Reference: https://github.com/Darkrai9x/vbook-extensions/blob/master/extension-api.md
+
+## Version 2
+
+Detail title fallback: heading, Open Graph/title, URL-matched image/breadcrumb, and slug only when book metadata is present. Reject generic and access-denied pages. Mock regressions only; no actual device HTML was available.

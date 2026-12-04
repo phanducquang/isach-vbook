@@ -13,7 +13,7 @@ https://raw.githubusercontent.com/phanducquang/isach-vbook/main/registry.json
 | Extension | Version | Source | Mã nguồn |
 |---|---:|---|---|
 | iSach Personal (Beta) | 3 | https://isach.info | [isach/](isach/) |
-| SachHayOnline (Beta) | 1 | https://www.sachhayonline.com | [sachhayonline/](sachhayonline/) |
+| SachHayOnline (Beta) | 2 | https://www.sachhayonline.com | [sachhayonline/](sachhayonline/) |
 
 Mỗi extension có manifest, script, test và ZIP riêng. Chỉ tăng version của extension được sửa trong manifest và registry. Đóng gói phiên bản mới thành plugin-vN.zip và cập nhật path trong registry, đồng thời cập nhật plugin.zip trong thư mục tương ứng. Các URL ZIP iSach cũ ở root được giữ lại cho tương thích, không phải nguồn phát hành mới. Giữ nguyên registry.json để người dùng không cần thêm lại kho.
 
@@ -24,6 +24,7 @@ node isach/tests/test.js
 node isach/tests/detail.test.js
 node isach/tests/chapter.test.js
 node sachhayonline/tests/test.js
+node sachhayonline/tests/detail.test.js
 ```
 
 ## Phát hành
