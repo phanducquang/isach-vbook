@@ -2,7 +2,7 @@
 
 **Trạng thái: bản thử nghiệm, chưa kiểm thử trên vBook thật hoặc HTML live.**
 
-Extension độc lập (version 2), không ghi đè chủ động extension iSach version 3 trong repo gốc. Có thể xung đột định tuyến URL nếu cài cả hai; chỉ bật một extension khi thử. Không cần Node.js để chạy trên vBook; Node.js chỉ dùng cho kiểm thử offline/CLI.
+Extension độc lập (version 3), không ghi đè chủ động extension iSach version 3 trong repo gốc. Có thể xung đột định tuyến URL nếu cài cả hai; chỉ bật một extension khi thử. Không cần Node.js để chạy trên vBook; Node.js chỉ dùng cho kiểm thử offline/CLI.
 
 ## Phân tích nguồn
 
@@ -35,6 +35,7 @@ Các URL lấy từ liên kết/phiên bản được lập chỉ mục; không 
 ```bash
 node tests/test.js
 node tests/detail.test.js
+node tests/chapter.test.js
 ```
 
 PASS: syntax 8 JS, manifest, regex, chuẩn hóa URL, mock danh sách/mục lục/phân trang, các đường xử lý lỗi HTTP. Mock không đại diện HTML thật, không kiểm tra Rhino bridge thực tế. Không có test live hay cài đặt thực tế.
@@ -61,3 +62,11 @@ PASS: syntax 8 JS, manifest, regex, chuẩn hóa URL, mock danh sách/mục lụ
 - Fallback URL `chapter=0000` nếu trang chính không trả được metadata hợp lệ.
 - Kiểm thử regression với mock DOM (không phải HTML thật). Chưa xác minh trên thiết bị.
 - Cập nhật từ registry.json; gói plugin-v2.zip tránh cache bản cũ.
+
+## Version 3
+
+- Mục lục fallback sang chapter=0000; giữ URL chương thật và lọc liên kết điều hướng.
+- Sửa cách gọi remove() theo API HtmlElement; trả HTML và title qua Response.success.
+- Bổ sung url/type/format vào detail. Kiểm thử mô phỏng 13 assertions cho TOC/chapter và chạy lại 12 assertions detail.
+- Không thay đổi quyền đọc/tải của iSach, không tải EPUB/PDF hoặc vượt qua trang đăng nhập. Chỉ xử lý nội dung được phép đọc. CSS selector chưa được xác minh bằng DOM thực tế; cần test trên vBook.
+- Registry trỏ plugin-v3.zip.

@@ -181,7 +181,7 @@ function parseDetail(doc, url, id) {
     if (author) detail.push('Tác giả: '+author);
     if (category) detail.push('Thể loại: '+category);
     if (chapterCount) detail.push('Số chương: '+chapterCount);
-    return {name:name,author:author,cover:cover,host:BASE_URL,description:description,detail:detail.join('<br>'),ongoing:/chưa đầy đủ|chưa hoàn thành|đang cập nhật/i.test(chapterCount),genres:genres};
+    return {name:name,author:author,cover:cover,host:BASE_URL,description:description,detail:detail.join('<br>'),url:bookUrl(id),type:'novel',format:'novel',ongoing:/chưa đầy đủ|chưa hoàn thành|đang cập nhật/i.test(chapterCount),genres:genres};
 }
 function loadDetail(id) {
     var urls = [bookUrl(id),chapterUrl(id,'0000')], errors = [];
@@ -191,14 +191,22 @@ function loadDetail(id) {
     }
     throw new Error('Không mở được chi tiết sách '+id+': '+errors.join(' | '));
 }
+function isNavigation(name) {
+    return /^(?:muc luc|trang chu|chuong truoc|chuong sau|chuong tiep(?: theo)?|chuong ke(?: tiep)?|trang truoc|trang sau|tiep theo|quay lai|ve dau|next|previous|prev)(?:\s*[<>«»←→]+)?$/i.test(fold(name).replace(/^[<>«»←→\s]+/,'').trim());
+}
 function parseChapters(doc, url, id) {
     var items = [], seen = Object.create(null);
     doc.select('a[href*=story.php][href*=chapter=]').forEach(function(a) {
         var link = normalizeUrl(a.attr('href'),url), chapter = chapterId(link), name = clean(a.text());
-        if (bookId(link) !== id || !chapter || !name || /^(mục lục|chương trước|chương sau|chương tiếp|trang trước|trang sau|next|previous)$/i.test(name)) return;
+        if (bookId(link) !== id || !chapter || !name || isNavigation(name)) return;
         if (seen[chapter]) return;
         seen[chapter] = true;
-        items.push({name:name, url:chapterUrl(id,chapter), host:BASE_URL, number:Number(chapter)});
+        // Keep the exact linked chapter URL, including other query parameters.
+        var item = {name:name,url:link,host:BASE_URL,type:'chapter',description:'',number:Number(chapter)};
+        var label = fold(name+' '+str(a.attr('title')));
+        if (/chuong bi khoa|yeu cau dang nhap|khong co quyen doc/.test(label)) item.lock=true;
+        if (/chuong tra phi|chuong mat phi/.test(label)) item.pay=true;
+        items.push(item);
     });
     items.sort(function(a,b){return a.number-b.number;});
     for (var i=0;i<items.length;i++) delete items[i].number;
