@@ -2,7 +2,7 @@
 
 **Trạng thái: bản thử nghiệm, chưa kiểm thử trên vBook thật hoặc HTML live.**
 
-Extension độc lập (version 1), không ghi đè chủ động extension iSach version 3 trong repo gốc. Có thể xung đột định tuyến URL nếu cài cả hai; chỉ bật một extension khi thử. Không cần Node.js để chạy trên vBook; Node.js chỉ dùng cho kiểm thử offline/CLI.
+Extension độc lập (version 2), không ghi đè chủ động extension iSach version 3 trong repo gốc. Có thể xung đột định tuyến URL nếu cài cả hai; chỉ bật một extension khi thử. Không cần Node.js để chạy trên vBook; Node.js chỉ dùng cho kiểm thử offline/CLI.
 
 ## Phân tích nguồn
 
@@ -34,6 +34,7 @@ Các URL lấy từ liên kết/phiên bản được lập chỉ mục; không 
 
 ```bash
 node tests/test.js
+node tests/detail.test.js
 ```
 
 PASS: syntax 8 JS, manifest, regex, chuẩn hóa URL, mock danh sách/mục lục/phân trang, các đường xử lý lỗi HTTP. Mock không đại diện HTML thật, không kiểm tra Rhino bridge thực tế. Không có test live hay cài đặt thực tế.
@@ -45,7 +46,7 @@ PASS: syntax 8 JS, manifest, regex, chuẩn hóa URL, mock danh sách/mục lụ
 3. Chạy `home.js`, `genre.js` và `list.js` với URL thể loại ở trên; kiểm tra `data`, `data2`.
 4. Chạy `search.js` với từ khóa thực tế và URL truyện; nếu form không được nhận diện, kiểm tra form HTML bằng DevTools trước khi cập nhật `discoverSearch()`.
 5. Chạy `detail.js`, `toc.js` với URL thật từ kết quả; so sánh số chương và thứ tự với website. Chạy `chap.js` với chương được quyền đọc; đối chiếu nội dung, kiểm tra không lẫn menu hoặc thông báo đăng nhập. Điều chỉnh selector trong `chap.js` theo HTML thực tế.
-6. Dùng CLI build/install chính thức sau khi test thành công. File `isach-plugin-beta.zip` đi kèm chỉ là ZIP đóng gói thủ công theo bố cục manifest/src, chưa xác minh định dạng import chính thức; ưu tiên CLI build từ mã nguồn.
+6. Dùng CLI build/install chính thức sau khi test thành công. File `plugin.zip` đi kèm chỉ là ZIP đóng gói thủ công theo bố cục manifest/src, chưa xác minh định dạng import chính thức; ưu tiên CLI build từ mã nguồn.
 
 ## Tài liệu
 
@@ -53,3 +54,10 @@ PASS: syntax 8 JS, manifest, regex, chuẩn hóa URL, mock danh sách/mục lụ
 - https://github.com/Darkrai9x/vbook-extensions/blob/master/.agents/skills/vbook-extensions/reference/runtime.md
 - https://github.com/Darkrai9x/vbook-extensions/blob/master/.agents/skills/vbook-extensions/reference/type-contracts.md
 - https://github.com/Darkrai9x/vbook-extensions/blob/master/.agents/skills/vbook-extensions/reference/cli.md
+
+## Version 2
+
+- Bổ sung trường `ongoing` kiểu boolean; lấy metadata từ nhãn và title, không phụ thuộc `parent()`.
+- Fallback URL `chapter=0000` nếu trang chính không trả được metadata hợp lệ.
+- Kiểm thử regression với mock DOM (không phải HTML thật). Chưa xác minh trên thiết bị.
+- Cập nhật từ registry.json; gói plugin-v2.zip tránh cache bản cũ.

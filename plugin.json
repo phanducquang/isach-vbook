@@ -2,7 +2,7 @@
   "metadata": {
     "name": "iSach Personal (Beta)",
     "author": "Personal",
-    "version": 1,
+    "version": 2,
     "source": "https://isach.info",
     "regexp": "https?://(?:www\\.)?isach\\.info/(?:mobile/)?story\\.php\\?(?:[^#]*&)?story=[^&#/]+(?:&[^#]*)?/?(?:#.*)?$",
     "description": "Đọc truyện iSach qua giao diện mobile; bản thử nghiệm",

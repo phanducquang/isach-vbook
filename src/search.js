@@ -6,8 +6,7 @@ function execute(query, next) {
         var direct = bookId(normalizeUrl(query));
         if (direct) {
             if (next) return Response.success([], '');
-            var url = bookUrl(direct), doc = getDoc(url);
-            var item = parseDetail(doc, url, direct);
+            var url = bookUrl(direct), item = loadDetail(direct);
             return Response.success([{name:item.name, link:url, cover:item.cover, description:item.author, host:BASE_URL}], '');
         }
         var url = next ? normalizeUrl(next) : discoverSearch(query);

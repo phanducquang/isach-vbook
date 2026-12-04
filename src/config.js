@@ -109,28 +109,87 @@ function nextPage(doc, url) {
     });
     return candidate;
 }
+function optionalText(doc, selectors) {
+    try { return textOf(doc, selectors); } catch (e) { return ''; }
+}
+function optionalAttr(doc, selectors, attr) {
+    try { return attrOf(doc, selectors, attr); } catch (e) { return ''; }
+}
+function detailTitle(value) {
+    return clean(value).replace(/\s*#\s*mobile\s*$/i,'').replace(/\s*~\s*Chương\s*\d+.*$/i,'').trim();
+}
+function validTitle(value) {
+    var t = detailTitle(value);
+    return !!t && !/^(?:mục lục|trang chủ|đọc truyện|đăng nhập|isach(?:\.info)?|thư viện online|access denied|forbidden|not found|just a moment|attention required|403|404)(?:\s*[|:~-].*)?$/i.test(t);
+}
+function detailLabel(text, label) {
+    // Jsoup's text() collapses lines; stop at the next known metadata label.
+    var match = str(text).match(new RegExp('(?:^|\\s)' + label + '\\s*:\\s*(.*?)(?=\\s+(?:Tác giả|Thể loại|Nguyên tác|Dịch giả|Biên tập|Upload bìa|Up bìa|Số chương|Phí download|Nhóm đọc/download|Số lần đọc/download|Cập nhật|Download|Link download)\\s*:|\\s+Mục lục\\b|$)', 'i'));
+    var value = match ? clean(match[1]) : '';
+    return value.length <= 160 ? value : '';
+}
+function titleFromId(id) {
+    return str(id).split('__')[0].replace(/_/g,' ').replace(/^\s+|\s+$/g,'');
+}
 function parseDetail(doc, url, id) {
-    var name = '', author = '', cover = '', genres = [];
+    var body = optionalText(doc,['body']);
+    var author = detailLabel(body,'Tác giả');
+    var chapterCount = detailLabel(body,'Số chương');
+    var category = detailLabel(body,'Thể loại');
+    var ownTitle = '', genres = [], hasChapters = false, seenGenre = {};
+    // Do not depend on parent() or on a particular metadata container.
     doc.select('a[href*=story.php]').forEach(function(a) {
-        var link = normalizeUrl(a.attr('href'),url);
-        if (bookId(link) === id && !chapterId(link) && clean(a.text()) && !name) name = clean(a.text());
+        var link = normalizeUrl(a.attr('href'),url), value = clean(a.text());
+        if (bookId(link) === id) {
+            if (chapterId(link)) hasChapters = true;
+            else if (!ownTitle && validTitle(value) && !/^(?:xem thêm|bìa sách|tải sách|đọc tiếp|epub|pdf)$/i.test(value)) ownTitle = value;
+        }
+        var genre = param(link,'category');
+        if (category && genre && param(link,'list') === 'story' && fold(value) === fold(category) && !seenGenre[genre]) {
+            seenGenre[genre] = true;
+            genres.push({title:value,input:link,script:'list.js'});
+        }
     });
-    if (!name) name = textOf(doc,['h1','meta[property=og:title]','title']).replace(/\s*# mobile\s*$/i,'').replace(/\s*~\s*Chương.*$/i,'');
+    var metaTitle = detailTitle(optionalAttr(doc,['meta[property=og:title]','meta[name=twitter:title]'],'content'));
+    var pageTitle = detailTitle(optionalText(doc,['title']));
+    var heading = detailTitle(optionalText(doc,['h1','.ms_title','#story_title','.story_title']));
+    var title = validTitle(metaTitle) ? metaTitle : (validTitle(pageTitle) ? pageTitle : '');
+    if (!author && title && title.indexOf(' - ') >= 0) {
+        var suffix = title.slice(title.lastIndexOf(' - ')+3);
+        // Only accept a title suffix when it agrees with the author's URL slug.
+        var authorSlug = id.split('__')[1] || '';
+        if (authorSlug && fold(suffix).replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'') === authorSlug.toLowerCase()) author = suffix;
+    }
+    if (author && title.slice(-(author.length+3)) === ' - '+author) title = title.slice(0,-(author.length+3));
+    var name = validTitle(heading) ? heading : (validTitle(title) ? title : ownTitle);
+    if (author && name.slice(-(author.length+3)) === ' - '+author) name = name.slice(0,-(author.length+3));
+    // A generic/login/error page must not turn into a successful book response.
+    if (!(author || chapterCount || hasChapters || ownTitle || category)) throw new Error('Trang không có thông tin sách hoặc mục lục');
+    if (!validTitle(name)) name = titleFromId(id);
     if (!name) throw new Error('Không nhận diện được tên truyện');
-    // Footer/title may include author. Prefer links in an explicitly labelled metadata row.
-    doc.select('a[href*=author=], a[href*=category=]').forEach(function(a) {
-        var label = clean(a.parent().text()), link = normalizeUrl(a.attr('href'),url), value = clean(a.text());
-        if (!value || !link) return;
-        if (!author && param(link,'author') && /^Tác giả\s*:/i.test(label)) author = value;
-        if (param(link,'category') && /^Thể loại\s*:/i.test(label)) genres.push({title:value, input:link, script:'list.js'});
-    });
-    cover = absoluteImage(attrOf(doc,['meta[property=og:image]'],'content'),url);
-    if (!cover) doc.select('img[alt]').forEach(function(img) {
-        if (!cover && clean(img.attr('alt')) === name) cover = absoluteImage(img.attr('src'),url);
-    });
-    var description = textOf(doc,['meta[name=description]']);
-    description = attrOf(doc,['meta[name=description]','meta[property=og:description]'],'content') || description;
-    return {name:name, author:author, cover:cover, description:description, detail:author ? 'Tác giả: '+author : '', host:BASE_URL, url:bookUrl(id), genres:genres};
+    var cover = absoluteImage(optionalAttr(doc,['meta[property=og:image]'],'content'),url);
+    if (!cover) {
+        try {
+            doc.select('img[alt]').forEach(function(img) {
+                if (!cover && clean(img.attr('alt')) === name) cover = absoluteImage(img.attr('src'),url);
+            });
+        } catch (ignored) {}
+    }
+    var description = optionalAttr(doc,['meta[name=description]','meta[property=og:description]'],'content');
+    if (!description) description = optionalText(doc,['#story_description','.story_description','.book-description']);
+    var detail = [];
+    if (author) detail.push('Tác giả: '+author);
+    if (category) detail.push('Thể loại: '+category);
+    if (chapterCount) detail.push('Số chương: '+chapterCount);
+    return {name:name,author:author,cover:cover,host:BASE_URL,description:description,detail:detail.join('<br>'),ongoing:/chưa đầy đủ|chưa hoàn thành|đang cập nhật/i.test(chapterCount),genres:genres};
+}
+function loadDetail(id) {
+    var urls = [bookUrl(id),chapterUrl(id,'0000')], errors = [];
+    for (var i=0;i<urls.length;i++) {
+        try { return parseDetail(getDoc(urls[i]),urls[i],id); }
+        catch(e) { errors.push(''+e); }
+    }
+    throw new Error('Không mở được chi tiết sách '+id+': '+errors.join(' | '));
 }
 function parseChapters(doc, url, id) {
     var items = [], seen = Object.create(null);
