@@ -3,7 +3,7 @@ function searchNormalize(u,b){return absolute(u,b);}
 function searchPut(u,k,v){return putParam(u,k,v);}
 function searchError(e){return err(e);}
 function formPages(){return [BASE+'/'];}
-function browsePages(){return [BASE+'/',BASE+'/danh-muc/van-hoc-viet-nam-sach'];}
+function browsePages(){return [BASE+'/',BASE+'/danh-muc/van-hoc-viet-nam',BASE+'/danh-muc/van-hoc-viet-nam-sach'];}
 function directBook(q){var u=absolute(q);if(!isBook(u))return null;u=bookUrl(u);var b=parseDetail(docOf(u),u);return {name:b.name,link:u,cover:b.cover,description:b.author,host:BASE};}
 function matchesBook(b,q) {
     var text=fold(str(b.name)+' '+str(b.description)+' '+str(b.link).replace(/[_-]/g,' ')), words=fold(q).split(/\s+/);

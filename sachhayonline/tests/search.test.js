@@ -2,7 +2,7 @@ function runSearchTests(config,search,kind){
  var count=0;
  function eq(a,b,label){if(JSON.stringify(a)!==JSON.stringify(b))throw Error(label+': '+JSON.stringify(a)+' != '+JSON.stringify(b));count++;}
  function coll(a){return {size:function(){return a.length;},first:function(){return a[0];},forEach:function(f){a.forEach(f);}};}
- function node(t,attrs,sels){return {text:function(){return t;},attr:function(k){return (attrs||{})[k]||'';},select:function(s){return coll((sels||{})[s]||[]);}};}
+ function node(t,attrs,sels){return {text:function(){return t;},attr:function(k){return (attrs||{})[k]||'';},select:function(s){return coll((sels||{})[s]||("a[href],h1,h2,h3,h4,h5,h6,strong,b,li"===s?(sels||{})['a[href]']:[])||[]);}};}
  var is=kind==='isach',root=is?'https://isach.info/mobile/':'https://www.sachhayonline.com/',book=root+(is?'story.php?story=lam_di__vu_trong_phung':'tua-sach/lam-di'),other=root+(is?'story.php?story=so_do__vu_trong_phung':'tua-sach/so-do');
  var listing={};listing[is?'a[href*=story.php]':'a[href]']=[node('Làm Đĩ',{href:book}),node('Số Đỏ',{href:other})];
  var doc=node('',{},listing),empty=node('',{},{}),calls=[];

@@ -54,16 +54,74 @@ function imageUrl(raw,base){raw=str(raw).trim();if(!raw)return '';return absolut
 function getParam(u,k){var m=str(u).match(new RegExp('[?&]'+k+'=([^&#]*)'));return m?m[1]:'';}
 function putParam(u,k,v){var re=new RegExp('([?&])'+k+'=[^&]*');var val=encodeURIComponent(v);return re.test(u)?u.replace(re,'$1'+k+'='+val):u+(u.indexOf('?')<0?'?':'&')+k+'='+val;}
 function withoutPage(u){return str(u).replace(/([?&])page=\d+(?=&|$)/g,'$1').replace(/\?&/,'?').replace(/&&+/g,'&').replace(/[?&]$/,'');}
+// Listing-only scope: do not change the document used by detail/toc/chap.
+var LIST_CHROME='footer,[role=contentinfo],#footer,.footer,#site-footer,.site-footer,#footer-wrapper,.footer-wrapper,header,#header,.site-header,#site-header,.navbar,.main-menu,#main-menu,aside,.sidebar,#sidebar';
+var LIST_NODES='a[href],h1,h2,h3,h4,h5,h6,strong,b,li';
+function listingNodes(doc,url){
+    doc.select(LIST_CHROME).forEach(function(el){el.remove();});
+    var root=doc,main=doc.select('main,[role=main]');
+    if(main.size()===1&&main.first().select('a[href*="/tua-sach/"]').size()>0)root=main.first();
+    var nodes=[],start=-1,end=-1,slug=titleKey(pathOf(url).split('/').pop());
+    root.select(LIST_NODES).forEach(function(el){
+        if(end>=0)return;
+        var href=str(el.attr('href')),t=fold(el.text());
+        // Exact footer headings, even in legacy div-based templates.
+        if(!href&&/^(?:tac pham noi bat|doc sach hay online)$/.test(t)){end=nodes.length;return;}
+        if(!href&&start<0&&((pathOf(url)==='/'&&/^thu vien ebook mien phi$/.test(t))||
+          (isCategory(url)&&slug&&titleKey(t)===slug)))start=nodes.length;
+        nodes.push(el);
+    });
+    return nodes.slice(start>=0?start+1:0);
+}
 function nextPage(doc,url){
     var page=Number(getParam(url,'page')||1),next='';
-    doc.select('a[href]').forEach(function(a){var u=absolute(a.attr('href'),url);if(u&&withoutPage(u)===withoutPage(url)&&Number(getParam(u,'page'))===page+1)next=u;});
+    listingNodes(doc,url).forEach(function(a){
+        var u=absolute(a.attr('href'),url);
+        if(u&&withoutPage(u)===withoutPage(url)&&Number(getParam(u,'page'))===page+1)next=u;
+    });
     return next;
 }
 function categoryItems(doc,url){var out=[],seen={};doc.select('a[href]').forEach(function(a){var u=absolute(a.attr('href'),url),t=clean(a.text());if(!isCategory(u)||!t)return;u=canonical(u);if(seen[u])return;seen[u]=true;out.push({title:t,input:u,script:'list.js'});});return out;}
+function listingTitle(a){
+    return clean(a.text())||clean(a.attr('title'))||clean(firstAttr(a,['img[alt]'],'alt'));
+}
+function listingCover(el,url){
+    return imageUrl(firstAttr(el,['img[data-src]'],'data-src')||firstAttr(el,['img[data-original]'],'data-original')||firstAttr(el,['img[src]'],'src'),url);
+}
+function listingRow(el,url){
+    // A row with exactly one book and explicit author/year can enrich its anchor.
+    var links=[],keys={},author='';
+    el.select('a[href]').forEach(function(a){
+        var u=absolute(a.attr('href'),url);
+        if(isBook(u)){u=canonical(u);if(!keys[u]){keys[u]=true;links.push(u);}}
+        else if(!author&&/^\/tac-gia\/[^/]+\/?$/.test(pathOf(u)))author=clean(a.text());
+    });
+    if(links.length!==1)return null;
+    var year=fold(el.text()).match(/\bxuat ban nam\s+(\d{4})\b/);
+    if(!author&&!year)return null;
+    var info=[];if(author)info.push(author);if(year)info.push('Xuất bản '+year[1]);
+    return {url:links[0],description:info.join(' · '),cover:listingCover(el,url)};
+}
 function parseBooks(doc,url){
-    var out=[],seen={};doc.select('a[href]').forEach(function(a){var u=absolute(a.attr('href'),url);if(!isBook(u))return;u=canonical(u);var t=clean(a.text())||clean(a.attr('title'))||firstAttr(a,['img[alt]'],'alt');var cover=imageUrl(firstAttr(a,['img[data-src]'],'data-src')||firstAttr(a,['img[src]'],'src'),url);
-        if(!t||/^(doc online|xem them|tai sach|chi tiet)$/i.test(fold(t))){if(seen[u]!=null&&cover&&!out[seen[u]].cover)out[seen[u]].cover=cover;return;}
-        if(seen[u]!=null){if(cover&&!out[seen[u]].cover)out[seen[u]].cover=cover;return;}seen[u]=out.length;out.push({name:t,link:u,cover:cover,description:'',host:BASE});});return out;
+    var out=[],seen={},meta={},nodes=listingNodes(doc,url);
+    nodes.forEach(function(el){
+        var href=el.attr('href');
+        if(!href){
+            var row=listingRow(el,url);
+            if(row)meta[row.url]=row;
+            return;
+        }
+        var u=absolute(href,url);if(!isBook(u))return;
+        u=canonical(u);var t=listingTitle(el),cover=listingCover(el,url);
+        if(!t||/^(doc online|xem them|tai sach|chi tiet)$/i.test(fold(t))){
+            if(cover){if(!meta[u])meta[u]={description:'',cover:cover};else if(!meta[u].cover)meta[u].cover=cover;}
+            return;
+        }
+        if(seen[u]!=null){if(cover&&!out[seen[u]].cover)out[seen[u]].cover=cover;return;}
+        seen[u]=out.length;out.push({name:t,link:u,cover:cover,description:'',host:BASE});
+    });
+    out.forEach(function(b){var m=meta[b.link];if(m){if(!b.cover)b.cover=m.cover||'';b.description=m.description||'';}});
+    return out;
 }
 function isNav(t){return /^(?:[«»‹›←→<>\s]+|doc online|⭐ doc online|doc sach|doc ngay|muc luc|danh sach chuong|chuong truoc|chuong sau|chuong tiep(?: theo)?|tiep theo|quay lai|next|prev(?:ious)?)$/i.test(fold(t));}
 function chapterNumber(name){

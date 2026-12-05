@@ -42,3 +42,7 @@ Dò form GET/POST công khai. Nếu không thấy form/kết quả, lọc tên/s
 ## Version 4 — chapter routes
 
 Supports /doc-online/{slug}/{id} and /tua-sach/{book}/{chapter}/{id}. The second route was observed on Tắt đèn (chapter XXI, id 847). Sort flat uniquely numbered Arabic/Roman chapter lists, preserve mixed/volume order, accept explicit URL values from chapter selectors. No generated IDs or PDF conversion. The indexed detail page exposes only a subset of chapters; a full selector on the device has not been verified. Raw chapter DOM and vBook execution remain unverified. Test: `node tests/toc.test.js`.
+
+## Version 5 — main listing scope
+
+Listing and search use the shared ordered listing parser. Remove semantic/common chrome containers, prefer a semantic main region, start at the matching category/home heading where present, stop at the observed footer headings. Do not blacklist book names or URLs: e.g. Cổ học tinh hoa is valid when it appears in the main list. Extract author and publication year from a row when explicitly present. Use real same-category pagination only. Separate /danh-muc/van-hoc-viet-nam from /danh-muc/van-hoc-viet-nam-sach. No per-book request for covers. Fixtures model user screenshots and indexed pages; raw HTML selectors and on-device behavior remain unverified. Detail/TOC/chapter logic unchanged. Test: `node tests/listing.test.js`.

@@ -4,7 +4,7 @@ const config=fs.readFileSync(path.join(src,'config.js'),'utf8');
 const manifest=JSON.parse(fs.readFileSync(path.join(root,'plugin.json'),'utf8'));
 const Response={success:(data,data2)=>({code:0,data,data2}),error:data=>({code:1,data})};
 const coll=items=>({size:()=>items.length,first:()=>items[0],forEach:f=>items.forEach(f)});
-const node=(text='',attrs={},sels={},html='')=>({text:()=>text,attr:k=>attrs[k]||'',select:s=>coll(sels[s]||[]),html:()=>html,remove:()=>{}});
+const node=(text='',attrs={},sels={},html='')=>({text:()=>text,attr:k=>attrs[k]||'',select:s=>coll(sels[s]||("a[href],h1,h2,h3,h4,h5,h6,strong,b,li"===s?sels['a[href]']:[])||[]),html:()=>html,remove:()=>{}});
 const anchor=(href,text)=>node(text,{href});
 const B='https://www.sachhayonline.com',book=B+'/tua-sach/lam-di',cat=B+'/danh-muc/van-hoc-viet-nam-sach',c1=B+'/doc-online/mo-dau/100',c2=B+'/doc-online/chuong-1-tuoi-day-thi/179742';
 function invoke(name,fetch,...args){const source=fs.readFileSync(path.join(src,name+'.js'),'utf8').replace(/load\('config.js'\);/,'');return new Function('Response','fetch',config+'\n'+source+'\nreturn execute;')(Response,fetch)(...args);}
