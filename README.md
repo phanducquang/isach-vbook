@@ -12,8 +12,8 @@ https://raw.githubusercontent.com/phanducquang/isach-vbook/main/registry.json
 
 | Extension | Version | Source | Mã nguồn |
 |---|---:|---|---|
-| iSach Personal (Beta) | 5 | https://isach.info | [isach/](isach/) |
-| SachHayOnline (Beta) | 5 | https://www.sachhayonline.com | [sachhayonline/](sachhayonline/) |
+| iSach Personal (Beta) | 6 | https://isach.info | [isach/](isach/) |
+| SachHayOnline (Beta) | 6 | https://www.sachhayonline.com | [sachhayonline/](sachhayonline/) |
 
 Mỗi extension có manifest, script, test và ZIP riêng. Chỉ tăng version của extension được sửa trong manifest và registry. Đóng gói phiên bản mới thành plugin-vN.zip và cập nhật path trong registry, đồng thời cập nhật plugin.zip trong thư mục tương ứng. Các URL ZIP iSach cũ ở root được giữ lại cho tương thích, không phải nguồn phát hành mới. Giữ nguyên registry.json để người dùng không cần thêm lại kho.
 
@@ -42,3 +42,5 @@ Search regression tests: `node isach/tests/search.test.js` and `node sachhayonli
 TOC URL regression: `node sachhayonline/tests/toc.test.js`.
 
 Listing scope regression: `node sachhayonline/tests/listing.test.js`.
+
+Version 6: distinct original 96×96 PNG book icons bundled as icon.png and linked from registry.json. Build includes icon.png. No changes to reader scripts.

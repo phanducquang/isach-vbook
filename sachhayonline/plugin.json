@@ -2,7 +2,7 @@
   "metadata": {
     "name": "SachHayOnline (Beta)",
     "author": "Personal",
-    "version": 5,
+    "version": 6,
     "source": "https://www.sachhayonline.com",
     "regexp": "https?://(?:www\\.)?sachhayonline\\.com/tua-sach/[^/?#]+/?(?:\\?[^#]*)?(?:#.*)?$",
     "description": "Đọc sách HTML từ SachHayOnline",

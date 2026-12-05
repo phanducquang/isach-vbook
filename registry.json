@@ -7,22 +7,24 @@
     {
       "name": "iSach Personal (Beta)",
       "author": "Personal",
-      "path": "https://raw.githubusercontent.com/phanducquang/isach-vbook/main/isach/plugin-v5.zip",
-      "version": 5,
+      "path": "https://raw.githubusercontent.com/phanducquang/isach-vbook/main/isach/plugin-v6.zip",
+      "version": 6,
       "source": "https://isach.info",
       "description": "Đọc truyện iSach qua giao diện mobile; bản thử nghiệm",
       "type": "novel",
-      "locale": "vi_VN"
+      "locale": "vi_VN",
+      "icon": "https://raw.githubusercontent.com/phanducquang/isach-vbook/main/isach/icon.png"
     },
     {
       "name": "SachHayOnline (Beta)",
       "author": "Personal",
-      "path": "https://raw.githubusercontent.com/phanducquang/isach-vbook/main/sachhayonline/plugin-v5.zip",
-      "version": 5,
+      "path": "https://raw.githubusercontent.com/phanducquang/isach-vbook/main/sachhayonline/plugin-v6.zip",
+      "version": 6,
       "source": "https://www.sachhayonline.com",
       "description": "Đọc sách HTML từ SachHayOnline",
       "type": "novel",
-      "locale": "vi"
+      "locale": "vi",
+      "icon": "https://raw.githubusercontent.com/phanducquang/isach-vbook/main/sachhayonline/icon.png"
     }
   ]
 }
